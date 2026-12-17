@@ -41,3 +41,21 @@ create trigger versao before update on public.documentos for each row execute fu
 
 grant select, insert, update on public.documentos to authenticated;
 grant select on public.documentos_historico to authenticated;
+
+-- ---- Etapa 2: manter ativo e excluir a própria conta (LGPD) ----
+create or replace function public.ping() returns timestamptz
+language sql stable security invoker set search_path = '' as $$ select now() $$;
+revoke all on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;
+
+create or replace function public.apagar_minha_conta() returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not authenticated'; end if;
+  delete from public.documentos_historico where user_id = uid;
+  delete from public.documentos where user_id = uid;
+  delete from auth.users where id = uid;
+end $$;
+revoke all on function public.apagar_minha_conta() from public, anon;
+grant execute on function public.apagar_minha_conta() to authenticated;

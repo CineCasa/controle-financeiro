@@ -15,6 +15,8 @@ Funciona no navegador e pode ser instalado no celular como aplicativo.
 | `manifest.webmanifest`, `sw.js`, `icons/` | Instalação no celular e ícones |
 | `vercel.json` | Regras de segurança da hospedagem |
 | `supabase/schema.sql` | Tabelas do banco (já aplicadas no projeto) |
+| `tests/` e `.github/workflows/ci.yml` | Testes automáticos: rodam a cada envio ao GitHub |
+| `.github/workflows/keepalive.yml` | Chama o banco 2 vezes por semana para o Supabase gratuito não pausar |
 | `publicar.bat` / `publicar.sh` | Enviam as mudanças para o GitHub, e a Vercel atualiza sozinha |
 
 ## Publicar uma mudança
@@ -44,3 +46,22 @@ Em cerca de um minuto o site é atualizado. No celular, feche e abra o aplicativ
 ## Backup
 
 No sistema: Contas → Baixar backup. O plano gratuito do Supabase não faz backup automático e pausa o projeto após uma semana sem uso.
+
+## Testes
+
+Antes de publicar uma mudança, rode (precisa de Python):
+
+    pip install pytest playwright && playwright install chromium
+    pytest tests -q
+
+O GitHub também roda esses testes sozinho a cada envio. Se algum falhar, não publique.
+
+## Usuários
+
+Cada pessoa cria conta (e-mail, senha e confirmação), pode recuperar a senha e responde ao questionário (tratamento, nome, bancos, corretoras, objetivo e aceite da política de privacidade). Em Configurações ela edita o perfil, baixa os dados e exclui a conta. O sistema nunca pede senha de banco ou cartão e não se conecta a contas bancárias.
+
+## Supabase: ajustes no painel (uma vez)
+
+1. Authentication → URL Configuration: *Site URL* = `https://visorfinances.vercel.app` e o mesmo endereço em *Redirect URLs*.
+2. Authentication → Providers → Email: desligue **Confirm email**, para entrar sem confirmar o e-mail.
+3. Para o link de **esqueci a senha** chegar a qualquer pessoa, configure um SMTP próprio em Authentication → SMTP Settings (por exemplo Resend ou Brevo, ambos com plano gratuito). O e-mail padrão do Supabase só envia para membros da sua equipe e no máximo 2 por hora.
