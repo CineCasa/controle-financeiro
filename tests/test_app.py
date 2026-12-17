@@ -12,7 +12,7 @@ INTER = ("Extrato Conta Corrente\n\nData Lançamento;Histórico;Descrição;Valo
 def test_questionario_perfil_topo_e_contas(browser):
     import conftest
     g = browser.new_page(viewport={"width": 390, "height": 800})
-    g.add_init_script("window.claude={use:async()=>null}")
+    g.add_init_script("window.claude={use:async()=>null};window.__splashMs=0")
     _it = g.inner_text
     g.inner_text = lambda *a, **k: _it(*a, **k).replace("\xa0", " ")
     g.route("http://app/", lambda r: r.fulfill(body=conftest.APP.read_text(encoding="utf-8"), content_type="text/html"))
@@ -21,11 +21,16 @@ def test_questionario_perfil_topo_e_contas(browser):
     g.check('[name=trat][value="Sra."]'); g.fill("#obnome", "Maria"); g.click("[data-obprox]")
     g.click("[data-obprox]")
     g.check('[data-obi=bancos][value="Nubank"]'); g.fill("#obnova", "Banco Teste"); g.click("[data-obadd=bancos]"); g.click("[data-obprox]")
-    g.check('[data-obi=corretoras][value="XP Investimentos"]'); g.click("[data-obprox]"); g.click("[data-obprox]")
+    g.check('[data-obi=corretoras][value="XP Investimentos"]'); g.click("[data-obprox]")
+    g.check('[data-obi=obj][value=economizar]'); g.check('[data-obi=obj][value=dividas]'); g.check('[data-obi=obj][value=investir]'); g.click('[data-obi=obj][value=pfpj]')
+    assert "até 3" in g.inner_text("#oberro") and g.locator("[data-obi=obj]:checked").count() == 3
+    g.click("[data-obprox]"); g.fill("#obmm", "50000"); g.click("[data-obprox]")
     g.click("[data-obprox]")
     assert "aceite" in g.inner_text("#oberro")
     g.check("#obaceite"); g.click("[data-obprox]")
-    assert "Sra. Maria" in g.inner_text("#topo")
+    assert "Tudo pronto" in g.inner_text("#obc") and "Maria" in g.inner_text("#obc")
+    g.click("[data-obfim]")
+    assert "Sra. Maria" in g.inner_text("#topo") and g.evaluate("perfil().metaMes") == 50000 and g.evaluate("perfil().metaAno") == 600000
     nav(g, "Lançamentos")
     contas = g.eval_on_selector("#f [name=a]", "e=>[...e.options].map(o=>o.textContent)")
     assert {"Nubank", "Banco Teste", "XP Investimentos"} <= set(contas)
@@ -112,7 +117,8 @@ def test_rascunho_e_sair_salvam(pg):
     pg.select_option("#f [name=t]", "Receita"); pg.fill("#f [name=v]", "12345")
     nav(pg, "Painel"); nav(pg, "Lançamentos")
     assert pg.input_value("#f [name=t]") == "Receita" and pg.input_value("#f [name=v]") == "123,45"
-    pg.click("#sair")
+    assert not pg.is_visible("#sair")
+    pg.evaluate("sair()")
     pg.wait_for_function("document.body.classList.contains('home')")
     assert "salvo" in pg.inner_text("#st").lower()
 
@@ -147,3 +153,43 @@ def test_login_cadastro_com_confirmar_senha_e_esqueci_senha(browser):
     g.wait_for_selector("#ob")
     assert g.evaluate("__r")[0] == ["signUp", "a@b.co"]
     g.close()
+
+
+def test_mensagens_nao_repetem_e_saudacao(browser):
+    import conftest
+    g = browser.new_page(); g.set_default_timeout(6000)
+    g.add_init_script("window.claude={use:async()=>null};window.__splashMs=0")
+    g.route("http://app/", lambda r: r.fulfill(body=conftest.APP.read_text(encoding="utf-8"), content_type="text/html"))
+    g.route("**/fonts.*/**", lambda r: r.abort())
+    g.goto("http://app/"); g.click("[data-obpular]")
+    g.evaluate("save('cfg',{...cfg(),perfil:{v:1,trat:'Sr.',nome:'Paulo',renda:[],bancos:['Nubank'],corretoras:[],obj:[],metaMes:0,metaAno:0,aceite:'x'}})")
+    vistas = set()
+    for _ in range(len(g.evaluate("MSGS"))):
+        m = g.evaluate("proxMsg('incent')")
+        assert m["id"] not in vistas
+        vistas.add(m["id"])
+    assert len(vistas) == g.evaluate("MSGS.length")
+    g.evaluate("sessionStorage.removeItem('saudou')"); g.evaluate("saudar()"); g.wait_for_selector("#md:not([hidden])")
+    txt = g.inner_text("#md")
+    assert any(x in txt for x in ["Bom dia, Paulo", "Boa tarde, Paulo", "Boa noite, Paulo"])
+    g.close()
+
+
+def test_medalhas_no_topo_do_relatorio_e_trofeu(pg):
+    pg.evaluate("save('cfg',{...cfg(),perfil:{v:1,trat:'Você',nome:'Ana',renda:[],bancos:['C6 Bank'],corretoras:[],obj:[],metaMes:10000,metaAno:100000,aceite:'x'}})")
+    for m in ["2025-01", "2025-02", "2025-03"]:
+        lancar(pg, "Receita", "30000", "Outras receitas", "C6 Bank", dia=m + "-05", pago=m + "-05")
+        lancar(pg, "Despesa", "5000" if m != "2025-03" else "29000", "Aluguel", "C6 Bank", dia=m + "-06", pago=m + "-06")
+    pg.evaluate("document.querySelector('#mes').value='2025-06'")
+    nav(pg, "Relatório")
+    topo = pg.inner_text("#v").split("Lançamentos do mês")[0]
+    assert "Medalhas de 2025" in topo and "2 de 12 medalhas" in topo
+    lancar(pg, "Receita", "900000", "Outras receitas", "C6 Bank", dia="2025-04-05", pago="2025-04-05")
+    nav(pg, "Relatório")
+    assert "Troféu de 2025" in pg.inner_text("#v") and "Parabéns" in pg.inner_text("#v")
+
+
+def test_isolamento_chaves_por_usuario(pg):
+    pg.evaluate("window.UID='aaa'"); k1 = pg.evaluate("RK()")
+    pg.evaluate("window.UID='bbb'"); k2 = pg.evaluate("RK()")
+    assert k1 != k2 and "aaa" in k1 and "bbb" in k2

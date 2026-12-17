@@ -21,7 +21,7 @@ def pg(browser, tmp_path):
     _it = g.inner_text
     g.inner_text = lambda *a, **k: _it(*a, **k).replace("\xa0", " ")
     g.on("pageerror", lambda e: g.errors.append(str(e)))
-    g.add_init_script("window.claude={use:async()=>null}")
+    g.add_init_script("window.claude={use:async()=>null};window.__splashMs=0")
     g.route("http://app/", lambda r: r.fulfill(body=APP.read_text(encoding="utf-8"), content_type="text/html"))
     g.route("**/fonts.*/**", lambda r: r.abort())
     g.goto("http://app/")

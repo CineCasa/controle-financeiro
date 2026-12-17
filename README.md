@@ -1,4 +1,4 @@
-# Controle Financeiro
+# Visor Finances
 
 Sistema pessoal de controle de gastos, receitas, investimentos e extratos bancários.
 Funciona no navegador e pode ser instalado no celular como aplicativo.
@@ -65,3 +65,10 @@ Cada pessoa cria conta (e-mail, senha e confirmação), pode recuperar a senha e
 1. Authentication → URL Configuration: *Site URL* = `https://visorfinances.vercel.app` e o mesmo endereço em *Redirect URLs*.
 2. Authentication → Providers → Email: desligue **Confirm email**, para entrar sem confirmar o e-mail.
 3. Para o link de **esqueci a senha** chegar a qualquer pessoa, configure um SMTP próprio em Authentication → SMTP Settings (por exemplo Resend ou Brevo, ambos com plano gratuito). O e-mail padrão do Supabase só envia para membros da sua equipe e no máximo 2 por hora.
+
+## Abertura e mensagens
+
+- Ao abrir, uma tela verde (#01582B) mostra a saudação do horário, o nome do sistema, uma barra de 0 a 100% e o aviso de que o sistema não acessa conta bancária nem senhas. A tela de login só aparece depois dela.
+- No celular instalado, a tela de abertura do sistema operacional usa o verde do logotipo (`background_color` do `manifest.webmanifest`).
+- Ao concluir o questionário, o usuário vê uma lição de educação financeira. A cada login, vê saudação, uma mensagem de incentivo com crédito e o andamento da meta de economia. Cada mensagem só reaparece depois que todas as outras foram exibidas (lista `MSGS` em `index.html`).
+- Medalhas mensais e troféu anual aparecem no topo do Relatório.
