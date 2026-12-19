@@ -2,6 +2,7 @@
 rem Uso: publicar.bat "o que mudou"
 set MSG=%~1
 if "%MSG%"=="" set MSG=Atualizacao
+python tools\build.py web
 git add -A
 git commit -m "%MSG%"
 git push origin main

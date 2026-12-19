@@ -1,7 +1,18 @@
-import os, pathlib, pytest
+import functools, http.server, os, pathlib, threading, pytest
 from playwright.sync_api import sync_playwright
 
-APP = pathlib.Path(os.environ.get("APP", pathlib.Path(__file__).resolve().parent.parent / "index.html"))
+# Serve a pasta do projeto (index.html + css/ + js/) num endereço local, como a Vercel faria.
+RAIZ = pathlib.Path(os.environ.get("APP_DIR", pathlib.Path(__file__).resolve().parent.parent))
+
+
+class _Quieto(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quieto, directory=str(RAIZ)))
+threading.Thread(target=_srv.serve_forever, daemon=True).start()
+URL = f"http://127.0.0.1:{_srv.server_address[1]}/"
 
 
 @pytest.fixture(scope="session")
@@ -22,9 +33,8 @@ def pg(browser, tmp_path):
     g.inner_text = lambda *a, **k: _it(*a, **k).replace("\xa0", " ")
     g.on("pageerror", lambda e: g.errors.append(str(e)))
     g.add_init_script("window.claude={use:async()=>null};window.__splashMs=0")
-    g.route("http://app/", lambda r: r.fulfill(body=APP.read_text(encoding="utf-8"), content_type="text/html"))
     g.route("**/fonts.*/**", lambda r: r.abort())
-    g.goto("http://app/")
+    g.goto(URL)
     g.click("[data-obpular]")
     g.evaluate("document.querySelector('#mes').value='2026-12'")
     yield g

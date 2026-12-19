@@ -72,3 +72,22 @@ Cada pessoa cria conta (e-mail, senha e confirmação), pode recuperar a senha e
 - No celular instalado, a tela de abertura do sistema operacional usa o verde do logotipo (`background_color` do `manifest.webmanifest`).
 - Ao concluir o questionário, o usuário vê uma lição de educação financeira. A cada login, vê saudação, uma mensagem de incentivo com crédito e o andamento da meta de economia. Cada mensagem só reaparece depois que todas as outras foram exibidas (lista `MSGS` em `index.html`).
 - Medalhas mensais e troféu anual aparecem no topo do Relatório.
+
+## Organização do código
+
+O sistema é dividido por área, em arquivos pequenos:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `css/estilo.css` | Visual |
+| `js/00-logo.js` … `js/14-boot.js` | Código por área (núcleo, categorias, importação, relatórios, mensagens, perfil, login, extras, menus, desenho das telas, eventos, inicialização) |
+| `template.html` | Esqueleto da página |
+| `tools/build.py` | Monta o `index.html` (e o arquivo único `out/caixa.html`) |
+
+**Não edite o `index.html` à mão.** Altere os arquivos de `js/` e `css/` e rode `python3 tools/build.py web`. O `publicar.sh` e o `publicar.bat` já fazem isso antes de enviar. Os arquivos de `js/` compartilham as mesmas variáveis (ainda não são módulos isolados), e a ordem de carga está em `js/ordem.json`.
+
+## Avisos no celular, backups e PDF
+
+- **Avisos:** cada pessoa ativa em Configurações. Uma função do Supabase (`supabase/functions/avisos`) roda todo dia às 8h de Brasília e envia a notificação, mesmo com o aplicativo fechado. No iPhone é preciso instalar o aplicativo na Tela de Início.
+- **Backups:** todo domingo o banco guarda uma cópia dos dados de cada pessoa, por 12 semanas, e o usuário restaura em Configurações.
+- **PDF:** Relatório → "Baixar PDF do mês", com filtro de contas PJ, PF ou todas.

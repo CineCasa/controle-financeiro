@@ -7,5 +7,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - run: python3 tools/build.py web && git diff --exit-code index.html
       - run: pip install pytest playwright && playwright install --with-deps chromium
       - run: pytest tests -q

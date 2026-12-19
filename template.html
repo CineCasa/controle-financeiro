@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Caixa — controle financeiro</title>
+<meta name="claude:search" content="Sistema web de controle financeiro pessoal. Registra receitas, despesas parceladas ou mensais, amortizações, investimentos e transferências, com painel mensal, relatório e saldo por conta. Tema escuro.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<!--CSS--></head><body>
+<div id="ini" role="status"><img id="ini-logo" width="148" height="148" alt=""><h1 id="ini-sd"></h1><p>Seja bem-vindo(a) ao<br><b>Visor Finances</b>, seu controlador<br>de finanças pessoais</p><div class="pbar"><i id="ini-b"></i></div><small id="ini-pc">0%</small><p>Não temos acesso à sua conta bancária nem às senhas do banco.</p></div>
+<div id="topo"><img id="lg" width="56" height="56" alt=""><span id="quem"></span><button id="sair" data-sair title="Sair">Sair</button></div>
+<div class="app"><nav id="nav"></nav>
+<main><header><h1 id="h"></h1><div><input type="month" id="mes" aria-label="Mês"> <button id="csv" hidden>Exportar CSV</button></div></header>
+<div id="st">Carregando seus dados…</div><div id="v"></div></main></div>
+<div id="pop" hidden role="dialog" aria-modal="true" aria-label="Contas a vencer"><div class="box"><button data-close aria-label="Fechar aviso">✕</button><h1>Contas a vencer</h1><div id="lista"></div></div></div>
+<div id="ob" hidden role="dialog" aria-modal="true" aria-label="Boas-vindas"><div class="box" id="obc"></div></div>
+<div id="bar"><div id="mais" hidden></div><div id="barra"></div></div>
+<div id="md" hidden role="dialog" aria-modal="true"><div class="box" id="mc"></div></div>
+<!--JS--></body></html>

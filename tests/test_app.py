@@ -15,9 +15,8 @@ def test_questionario_perfil_topo_e_contas(browser):
     g.add_init_script("window.claude={use:async()=>null};window.__splashMs=0")
     _it = g.inner_text
     g.inner_text = lambda *a, **k: _it(*a, **k).replace("\xa0", " ")
-    g.route("http://app/", lambda r: r.fulfill(body=conftest.APP.read_text(encoding="utf-8"), content_type="text/html"))
     g.route("**/fonts.*/**", lambda r: r.abort())
-    g.goto("http://app/")
+    g.goto(conftest.URL)
     g.check('[name=trat][value="Sra."]'); g.fill("#obnome", "Maria"); g.click("[data-obprox]")
     g.click("[data-obprox]")
     g.check('[data-obi=bancos][value="Nubank"]'); g.fill("#obnova", "Banco Teste"); g.click("[data-obadd=bancos]"); g.click("[data-obprox]")
@@ -143,12 +142,11 @@ def test_login_cadastro_com_confirmar_senha_e_esqueci_senha(browser):
       resetPasswordForEmail:async e=>{__r.push(['reset',e]);return{error:null}}},
       from:()=>({select:async()=>({data:[]}),upsert:async()=>({})})})}"""
     g = browser.new_page(viewport={"width": 390, "height": 800}); g.set_default_timeout(6000)
-    g.route("http://app/", lambda r: r.fulfill(body=conftest.APP.read_text(encoding="utf-8"), content_type="text/html"))
     g.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(body=mock, content_type="application/javascript"))
     g.route("**/fonts.*/**", lambda r: r.abort())
-    g.goto("http://app/")
+    g.goto(conftest.URL)
     g.click('[data-md="criar"]'); g.fill("[name=email]", "a@b.co"); g.fill("[name=senha]", "12345678"); g.fill("[name=senha2]", "87654321"); g.click("#login .p")
-    assert "não são iguais" in g.inner_text("#st")
+    assert "não são iguais" in g.inner_text("#lerro")
     g.fill("[name=senha2]", "12345678"); g.click("#login .p")
     g.wait_for_selector("#ob")
     assert g.evaluate("__r")[0] == ["signUp", "a@b.co"]
@@ -159,9 +157,8 @@ def test_mensagens_nao_repetem_e_saudacao(browser):
     import conftest
     g = browser.new_page(); g.set_default_timeout(6000)
     g.add_init_script("window.claude={use:async()=>null};window.__splashMs=0")
-    g.route("http://app/", lambda r: r.fulfill(body=conftest.APP.read_text(encoding="utf-8"), content_type="text/html"))
     g.route("**/fonts.*/**", lambda r: r.abort())
-    g.goto("http://app/"); g.click("[data-obpular]")
+    g.goto(conftest.URL); g.click("[data-obpular]")
     g.evaluate("save('cfg',{...cfg(),perfil:{v:1,trat:'Sr.',nome:'Paulo',renda:[],bancos:['Nubank'],corretoras:[],obj:[],metaMes:0,metaAno:0,aceite:'x'}})")
     vistas = set()
     for _ in range(len(g.evaluate("MSGS"))):
@@ -193,3 +190,85 @@ def test_isolamento_chaves_por_usuario(pg):
     pg.evaluate("window.UID='aaa'"); k1 = pg.evaluate("RK()")
     pg.evaluate("window.UID='bbb'"); k2 = pg.evaluate("RK()")
     assert k1 != k2 and "aaa" in k1 and "bbb" in k2
+
+
+MOCK_BASE = """window.__opts=null;window.__rpc=[];window.supabase={createClient:(u,k,o)=>{window.__opts=o;return{auth:{
+  getSession:async()=>({data:{session:window.__sessao||null}}),signInWithPassword:async()=>({data:{},error:{message:'x'}}),
+  signOut:async()=>({}),resetPasswordForEmail:async()=>({error:null})},
+  rpc:async n=>{__rpc.push(n);return{error:null}},
+  from:t=>({select:()=>{const r=Promise.resolve({data:t=='backup_semanal'?[{semana:'2026-12-13'}]:[]});r.order=()=>r;r.eq=()=>({maybeSingle:async()=>({data:{dados:{'m_2026-12':{items:[]}}}})});return r},
+   upsert:async()=>({}),delete:()=>({eq:async()=>({})})})}}}"""
+
+
+def pagina_supabase(browser, logado):
+    import conftest
+    g = browser.new_page(viewport={"width": 390, "height": 780}); g.set_default_timeout(6000)
+    g.add_init_script(f"window.__splashMs=0;window.__sessao={'{user:{id:\"u1\"}}' if logado else 'null'};")
+    g.route("https://cdn.jsdelivr.net/npm/@supabase/**", lambda r: r.fulfill(body=MOCK_BASE, content_type="application/javascript"))
+    g.route("**/fonts.*/**", lambda r: r.abort())
+    g.errors = []; g.on("pageerror", lambda e: g.errors.append(str(e)))
+    g.goto(conftest.URL)
+    return g
+
+
+def test_login_sem_nada_no_topo_erro_no_meio_e_sem_rolagem_horizontal(browser):
+    g = pagina_supabase(browser, False)
+    g.wait_for_selector("#login")
+    for sel in ["#topo", "#sair", "#mes", "#csv", "#st", "header", "#bar"]:
+        assert not g.is_visible(sel), sel
+    assert g.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    g.fill("[name=email]", "a@b.co"); g.fill("[name=senha]", "errada"); g.click("#login .p")
+    g.wait_for_function("document.querySelector('#lerro').textContent.length>0")
+    box = g.eval_on_selector(".lg", "e=>{const r=e.getBoundingClientRect();return [r.top,r.bottom,innerHeight]}")
+    err = g.eval_on_selector("#lerro", "e=>{const r=e.getBoundingClientRect();return r.top}")
+    assert box[0] > 40 and box[0] < err < box[1] and err < box[2]
+    assert "incorretos" in g.inner_text("#lerro")
+    g.close()
+
+
+def test_manter_logado_escolhe_onde_guardar_a_sessao(browser):
+    g = pagina_supabase(browser, False)
+    g.wait_for_selector("#login")
+    assert g.is_checked("[name=manter]")
+    g.uncheck("[name=manter]"); g.fill("[name=email]", "a@b.co"); g.fill("[name=senha]", "x"); g.click("#login .p")
+    g.wait_for_function("localStorage.getItem('caixa-manter')==='0'")
+    g.evaluate("__opts.auth.storage.setItem('sb-x-auth-token','1')")
+    assert g.evaluate("sessionStorage.getItem('sb-x-auth-token')") == "1" and g.evaluate("localStorage.getItem('sb-x-auth-token')") is None
+    g.evaluate("localStorage.setItem('caixa-manter','1');__opts.auth.storage.setItem('sb-y-auth-token','2')")
+    assert g.evaluate("localStorage.getItem('sb-y-auth-token')") == "2"
+    g.close()
+
+
+def test_excluir_conta_nao_trava_com_texto_errado(browser):
+    g = pagina_supabase(browser, True)
+    g.wait_for_selector("#ob:not([hidden])"); g.click("[data-obpular]")
+    g.evaluate("save('cfg',{...cfg(),perfil:{v:1,trat:'Você',nome:'Ana',renda:[],bancos:['C6 Bank'],corretoras:[],obj:[],metaMes:0,metaAno:0,aceite:'x'}})")
+    g.evaluate("ir(6)"); g.click("[data-apagar]")
+    g.fill("#ex [name=t]", "excluiir"); g.click("#ex button")
+    assert "Digite EXCLUIR" in g.inner_text("#exm") and g.evaluate("__rpc.length") == 0
+    g.fill("#ex [name=t]", "excluir"); g.click("#ex button")
+    g.wait_for_function("document.querySelector('#mc').innerText.includes('Conta excluída')")
+    assert g.evaluate("__rpc") == ["apagar_minha_conta"]
+    g.close()
+
+
+def test_pdf_backups_e_avisos_na_configuracao(browser, tmp_path):
+    import conftest
+    g = pagina_supabase(browser, True)
+    g.route("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/**", lambda r: r.fulfill(path="/home/claude/vp/node_modules/jspdf/dist/jspdf.umd.min.js", content_type="application/javascript"))
+    g.route("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/**", lambda r: r.fulfill(path="/home/claude/vp/node_modules/jspdf-autotable/dist/jspdf.plugin.autotable.min.js", content_type="application/javascript"))
+    g.wait_for_selector("#ob:not([hidden])"); g.click("[data-obpular]")
+    g.evaluate("save('cfg',{...cfg(),perfil:{v:1,trat:'Você',nome:'Ana',renda:[],bancos:['C6 Bank'],corretoras:[],obj:[],metaMes:0,metaAno:0,aceite:'x'},pj:['C6 Bank']})")
+    g.evaluate("save('m_2026-12',{items:[{id:'a',t:'Receita',c:'Prestação de serviços / Honorários',v:100000,d:'2026-12-05',pd:'2026-12-05',s:'Pago',a:'C6 Bank'},{id:'b',t:'Despesa',c:'Aluguel',v:30000,d:'2026-12-06',pd:'2026-12-06',s:'Pago',a:'C6 Bank'}]})")
+    g.evaluate("document.querySelector('#mes').value='2026-12';ir(2)")
+    with g.expect_download() as d:
+        g.select_option("#pdfesc", "pj"); g.click("[data-pdf]")
+    caminho = tmp_path / "r.pdf"; d.value.save_as(caminho)
+    dados = caminho.read_bytes()
+    assert dados.startswith(b"%PDF") and len(dados) > 1500 and d.value.suggested_filename == "relatorio-2026-12-pj.pdf"
+    g.evaluate("ir(6)")
+    g.wait_for_function("document.querySelector('#bks').innerText.includes('13/12/26')")
+    assert "Avisos no celular" in g.inner_text("#v")
+    g.click("[data-rbk]"); g.wait_for_selector("#md:not([hidden]) [data-sim]")
+    assert "Restaurar backup de 13/12/26" in g.inner_text("#md")
+    g.close()
